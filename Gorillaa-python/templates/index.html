@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Email Marketing Platform{% endblock %}
+
+{% block content %}
+<!-- Authenticated Users Layout with Sidebar -->
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-2 sidebar">
+            <div class="pt-3">
+                <a href="/" class="sidebar-link {% if request.endpoint == 'index' %}active{% endif %}">
+                    <i data-feather="home"></i>
+                    Dashboard
+                </a>
+                <a href="/campaigns" class="sidebar-link {% if request.endpoint == 'campaigns' %}active{% endif %}">
+                    <i data-feather="send"></i>
+                    Campaigns
+                </a>
+                <a href="/templates" class="sidebar-link {% if request.endpoint == 'templates' %}active{% endif %}">
+                    <i data-feather="file-text"></i>
+                    Templates
+                </a>
+                <a href="/contacts" class="sidebar-link {% if request.endpoint == 'contacts' %}active{% endif %}">
+                    <i data-feather="users"></i>
+                    Contacts
+                </a>
+            </div>
+        </div>
+        
+        <!-- Main Content for Authenticated Users -->
+        <div class="col-md-10 main-content">
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Dashboard</h1>
+    <button class="btn btn-primary" onclick="showChatModal()">
+        <i data-feather="message-circle"></i>
+        Ask AI Assistant
+    </button>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <i data-feather="send" style="width: 48px; height: 48px;" class="mb-2"></i>
+                <h3 class="mb-1" id="total-campaigns">0</h3>
+                <p class="mb-0">Total Campaigns</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card stats-card-alt">
+            <div class="card-body text-center">
+                <i data-feather="file-text" style="width: 48px; height: 48px;" class="mb-2"></i>
+                <h3 class="mb-1" id="total-templates">0</h3>
+                <p class="mb-0">Email Templates</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card stats-card-success">
+            <div class="card-body text-center">
+                <i data-feather="users" style="width: 48px; height: 48px;" class="mb-2"></i>
+                <h3 class="mb-1" id="total-contacts">0</h3>
+                <p class="mb-0">Total Contacts</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card stats-card-warning">
+            <div class="card-body text-center">
+                <i data-feather="list" style="width: 48px; height: 48px;" class="mb-2"></i>
+                <h3 class="mb-1" id="total-lists">0</h3>
+                <p class="mb-0">Contact Lists</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Recent Campaigns</h5>
+            </div>
+            <div class="card-body" id="recent-campaigns">
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="/campaigns" class="btn btn-outline-primary">
+                        <i data-feather="send"></i>
+                        View Campaigns
+                    </a>
+                    <a href="/templates" class="btn btn-outline-success">
+                        <i data-feather="file-text"></i>
+                        Manage Templates
+                    </a>
+                    <a href="/contacts" class="btn btn-outline-info">
+                        <i data-feather="users"></i>
+                        Manage Contacts
+                    </a>
+                    <button class="btn btn-outline-secondary" onclick="showChatModal()">
+                        <i data-feather="message-circle"></i>
+                        Create with AI
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI Chat Modal -->
+<div class="modal fade" id="chatModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i data-feather="message-circle"></i>
+                    AI Email Marketing Assistant
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="chat-container" id="chat-messages">
+                    <div class="alert alert-info m-3">
+                        <i data-feather="info"></i>
+                        <strong>Hello!</strong> I'm your AI email marketing assistant. I can help you:
+                        <ul class="mb-0 mt-2">
+                            <li>Create and send email campaigns</li>
+                            <li>Manage your templates and contact lists</li>
+                            <li>Provide marketing advice and strategies</li>
+                        </ul>
+                        Just tell me what you'd like to do!
+                    </div>
+                </div>
+                <form id="chat-form" class="mt-3">
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="chat-input" 
+                               placeholder="Type your message here..." required>
+                        <button type="submit" class="btn btn-primary" id="send-button">
+                            <i data-feather="send"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Modal -->
+<div class="modal fade" id="loadingModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-body text-center py-4">
+                <div class="spinner-border text-primary mb-3" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mb-0">Processing your request...</p>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}

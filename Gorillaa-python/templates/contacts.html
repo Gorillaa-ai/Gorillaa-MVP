@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+
+{% block title %}Contacts - Email Marketing Platform{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Contact Lists</h1>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createListModal">
+        <i data-feather="plus"></i>
+        New Contact List
+    </button>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div id="lists-container">
+            <div class="text-center py-4">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading contact lists...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Contact List Modal -->
+<div class="modal fade" id="createListModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create New Contact List</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="list-error" class="alert alert-danger d-none"></div>
+                <form id="list-form">
+                    <div class="mb-3">
+                        <label for="list-name" class="form-label">List Name</label>
+                        <input type="text" class="form-control" id="list-name" name="name" required
+                               placeholder="e.g., Newsletter Subscribers, VIP Customers">
+                    </div>
+                    
+                    <div class="d-flex justify-content-end">
+                        <button type="button" class="btn btn-secondary me-2" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i data-feather="save"></i>
+                            Create List
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Contact Modal -->
+<div class="modal fade" id="addContactModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Contact</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="contact-error" class="alert alert-danger d-none"></div>
+                <form id="contact-form">
+                    <div class="mb-3">
+                        <label for="contact-email" class="form-label">Email Address *</label>
+                        <input type="email" class="form-control" id="contact-email" name="email" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="contact-first-name" class="form-label">First Name</label>
+                        <input type="text" class="form-control" id="contact-first-name" name="first_name">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="contact-last-name" class="form-label">Last Name</label>
+                        <input type="text" class="form-control" id="contact-last-name" name="last_name">
+                    </div>
+                    
+                    <div class="d-flex justify-content-end">
+                        <button type="button" class="btn btn-secondary me-2" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i data-feather="user-plus"></i>
+                            Add Contact
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- View Contacts Modal -->
+<div class="modal fade" id="viewContactsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i data-feather="users"></i>
+                    Contacts in <span id="listNameDisplay"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="contactsTableContainer">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2">Loading contacts...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentListId = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadContactLists();
+    
+    document.getElementById('list-form').addEventListener('submit', createContactList);
+    document.getElementById('contact-form').addEventListener('submit', addContact);
+});
+
+async function loadContactLists() {
+    try {
+        const response = await fetch('/api/contact-lists');
+        const lists = await response.json();
+        
+        const container = document.getElementById('lists-container');
+        
+        if (lists.length === 0) {
+            container.innerHTML = `
+                <div class="text-center py-5">
+                    <i data-feather="users" style="width: 48px; height: 48px;" class="text-muted mb-3"></i>
+                    <h5 class="text-muted">No contact lists yet</h5>
+                    <p class="text-muted">Create your first contact list to start collecting subscribers!</p>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createListModal">
+                        <i data-feather="plus"></i>
+                        Create Contact List
+                    </button>
+                </div>
+            `;
+        } else {
+            container.innerHTML = lists.map(list => `
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col-md-6">
+                                <h5 class="card-title">${list.name}</h5>
+                                <small class="text-muted">
+                                    ${list.contact_count} contacts | Created: ${new Date(list.created_at).toLocaleDateString()}
+                                </small>
+                            </div>
+                            <div class="col-md-6 text-md-end">
+                                <div class="btn-group">
+                                    <button class="btn btn-outline-secondary btn-sm" onclick="viewContacts('${list.id}', '${list.name}')">
+                                        <i data-feather="eye"></i>
+                                        View Contacts
+                                    </button>
+                                    <button class="btn btn-outline-success btn-sm" onclick="showAddContactModal('${list.id}', '${list.name}')">
+                                        <i data-feather="user-plus"></i>
+                                        Add Contact
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        feather.replace();
+    } catch (error) {
+        console.error('Error loading contact lists:', error);
+        document.getElementById('lists-container').innerHTML = `
+            <div class="alert alert-danger">
+                <i data-feather="alert-circle"></i>
+                Error loading contact lists. Please refresh the page.
+            </div>
+        `;
+        feather.replace();
+    }
+}
+
+async function createContactList(event) {
+    event.preventDefault();
+    
+    const formData = new FormData(event.target);
+    const listData = Object.fromEntries(formData.entries());
+    
+    try {
+        const response = await fetch('/api/contact-lists', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(listData)
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('createListModal')).hide();
+            event.target.reset();
+            loadContactLists();
+        } else {
+            const errorDiv = document.getElementById('list-error');
+            errorDiv.textContent = result.error || 'Failed to create contact list';
+            errorDiv.classList.remove('d-none');
+        }
+    } catch (error) {
+        const errorDiv = document.getElementById('list-error');
+        errorDiv.textContent = 'Network error. Please try again.';
+        errorDiv.classList.remove('d-none');
+    }
+}
+
+function showAddContactModal(listId, listName) {
+    currentListId = listId;
+    document.querySelector('#addContactModal .modal-title').textContent = `Add Contact to ${listName}`;
+    
+    const modal = new bootstrap.Modal(document.getElementById('addContactModal'));
+    modal.show();
+}
+
+async function addContact(event) {
+    event.preventDefault();
+    
+    if (!currentListId) return;
+    
+    const formData = new FormData(event.target);
+    const contactData = Object.fromEntries(formData.entries());
+    
+    try {
+        const response = await fetch(`/api/contact-lists/${currentListId}/contacts`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(contactData)
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('addContactModal')).hide();
+            event.target.reset();
+            loadContactLists(); // Refresh to show updated contact count
+        } else {
+            const errorDiv = document.getElementById('contact-error');
+            errorDiv.textContent = result.error || 'Failed to add contact';
+            errorDiv.classList.remove('d-none');
+        }
+    } catch (error) {
+        const errorDiv = document.getElementById('contact-error');
+        errorDiv.textContent = 'Network error. Please try again.';
+        errorDiv.classList.remove('d-none');
+    }
+}
+
+async function viewContacts(listId, listName) {
+    // Set modal title
+    document.getElementById('listNameDisplay').textContent = listName;
+    
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('viewContactsModal'));
+    modal.show();
+    
+    // Load contacts
+    try {
+        const response = await fetch(`/api/contact-lists/${listId}/contacts`);
+        const result = await response.json();
+        
+        const container = document.getElementById('contactsTableContainer');
+        
+        if (response.ok && result.contacts.length > 0) {
+            container.innerHTML = `
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Added</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${result.contacts.map(contact => `
+                                <tr>
+                                    <td>${contact.first_name || ''} ${contact.last_name || ''}</td>
+                                    <td>${contact.email}</td>
+                                    <td>${new Date(contact.created_at).toLocaleDateString()}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-muted mt-3">
+                    <i data-feather="info"></i>
+                    Total: ${result.contacts.length} contacts
+                </div>
+            `;
+        } else {
+            container.innerHTML = `
+                <div class="text-center py-4">
+                    <i data-feather="users" style="width: 48px; height: 48px;" class="text-muted mb-3"></i>
+                    <h6 class="text-muted">No contacts in this list yet</h6>
+                    <p class="text-muted">Add contacts to start building your mailing list!</p>
+                </div>
+            `;
+        }
+        
+        feather.replace();
+    } catch (error) {
+        console.error('Error loading contacts:', error);
+        document.getElementById('contactsTableContainer').innerHTML = `
+            <div class="alert alert-danger">
+                <i data-feather="alert-circle"></i>
+                Error loading contacts. Please try again.
+            </div>
+        `;
+        feather.replace();
+    }
+}
+</script>
+{% endblock %}

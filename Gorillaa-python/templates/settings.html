@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - Email Marketing Platform{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Settings</h1>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i data-feather="settings"></i>
+                    API Configuration
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="success-message" class="alert alert-success d-none"></div>
+                <div id="error-message" class="alert alert-danger d-none"></div>
+                
+                <form id="settings-form">
+                    <div class="mb-4">
+                        <label for="sendgrid-api-key" class="form-label">
+                            <i data-feather="mail"></i>
+                            SendGrid API Key
+                        </label>
+                        <input type="password" class="form-control" id="sendgrid-api-key" name="sendgrid_api_key" 
+                               placeholder="Enter your SendGrid API key">
+                        <div class="form-text">
+                            Required for sending emails. Get your API key from your 
+                            <a href="https://app.sendgrid.com/settings/api_keys" target="_blank">SendGrid dashboard</a>.
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="sender-email" class="form-label">
+                            <i data-feather="at-sign"></i>
+                            Sender Email Address
+                        </label>
+                        <div class="input-group">
+                            <input type="email" class="form-control" id="sender-email" name="sender_email" 
+                                   placeholder="Enter your sender email address">
+                            <button type="button" class="btn btn-outline-secondary" id="verify-email-btn">
+                                <i data-feather="check-circle"></i>
+                                Verify
+                            </button>
+                        </div>
+                        <div class="form-text">
+                            Email address that will appear as the sender of your campaigns. Must be verified to send emails.
+                        </div>
+                        <div id="email-verification-status" class="mt-2"></div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="openai-api-key" class="form-label">
+                            <i data-feather="zap"></i>
+                            OpenAI API Key
+                        </label>
+                        <input type="password" class="form-control" id="openai-api-key" name="openai_api_key" 
+                               placeholder="Enter your OpenAI API key">
+                        <div class="form-text">
+                            Required for AI assistant functionality. Get your API key from your 
+                            <a href="https://platform.openai.com/api-keys" target="_blank">OpenAI dashboard</a>.
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <button type="submit" class="btn btn-primary">
+                            <i data-feather="save"></i>
+                            Save Settings
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i data-feather="info"></i>
+                    Configuration Status
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="config-status">
+                    <div class="text-center py-3">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i data-feather="help-circle"></i>
+                    Help
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="mb-2"><strong>SendGrid Setup:</strong></p>
+                <ol class="small">
+                    <li>Create a SendGrid account</li>
+                    <li>Go to Settings → API Keys</li>
+                    <li>Create a new API key with full access</li>
+                    <li>Copy and paste it above</li>
+                </ol>
+                
+                <p class="mb-2 mt-3"><strong>OpenAI Setup:</strong></p>
+                <ol class="small">
+                    <li>Create an OpenAI account</li>
+                    <li>Go to API Keys section</li>
+                    <li>Create a new secret key</li>
+                    <li>Copy and paste it above</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadConfigStatus();
+    
+    document.getElementById('settings-form').addEventListener('submit', saveSettings);
+    document.getElementById('verify-email-btn').addEventListener('click', verifyEmail);
+});
+
+async function loadConfigStatus() {
+    try {
+        const response = await fetch('/api/settings');
+        const data = await response.json();
+        
+        const statusContainer = document.getElementById('config-status');
+        statusContainer.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span>SendGrid API Key:</span>
+                <span class="badge bg-${data.has_sendgrid ? 'success' : 'danger'}">
+                    ${data.has_sendgrid ? 'Configured' : 'Missing'}
+                </span>
+            </div>
+            
+            <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                <span>Sender Email:</span>
+                <span class="badge bg-${data.sender_email ? 'success' : 'warning'}">
+                    ${data.sender_email || 'Not Set'}
+                </span>
+            </div>
+            
+            <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                <span>Email Verified:</span>
+                <span class="badge bg-${data.sender_email_verified ? 'success' : 'danger'}">
+                    ${data.sender_email_verified ? 'Verified' : 'Not Verified'}
+                </span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+                <span>OpenAI API Key:</span>
+                <span class="badge bg-${data.has_openai ? 'success' : 'danger'}">
+                    ${data.has_openai ? 'Configured' : 'Missing'}
+                </span>
+            </div>
+        `;
+        
+        // Pre-fill form with values
+        if (data.has_sendgrid) {
+            document.getElementById('sendgrid-api-key').placeholder = 'API key configured (hidden for security)';
+        }
+        if (data.has_openai) {
+            document.getElementById('openai-api-key').placeholder = 'API key configured (hidden for security)';
+        }
+        if (data.sender_email) {
+            document.getElementById('sender-email').value = data.sender_email;
+            updateVerificationStatus(data.sender_email_verified);
+        }
+        
+    } catch (error) {
+        console.error('Error loading settings:', error);
+    }
+}
+
+async function saveSettings(event) {
+    event.preventDefault();
+    
+    const formData = new FormData(event.target);
+    const data = Object.fromEntries(formData.entries());
+    
+    // Remove empty values to keep existing keys
+    Object.keys(data).forEach(key => {
+        if (!data[key] || data[key].trim() === '') {
+            delete data[key];
+        }
+    });
+    
+    try {
+        showLoading(true);
+        
+        const response = await fetch('/settings', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.success) {
+            showSuccess('Settings updated successfully!');
+            loadConfigStatus();
+            event.target.reset();
+        } else {
+            showError(result.error || 'Failed to update settings');
+        }
+    } catch (error) {
+        showError('Network error. Please try again.');
+    } finally {
+        showLoading(false);
+    }
+}
+
+function showSuccess(message) {
+    const successDiv = document.getElementById('success-message');
+    const errorDiv = document.getElementById('error-message');
+    
+    errorDiv.classList.add('d-none');
+    successDiv.innerHTML = `<i data-feather="check-circle"></i> ${message}`;
+    successDiv.classList.remove('d-none');
+    feather.replace();
+    
+    setTimeout(() => {
+        successDiv.classList.add('d-none');
+    }, 5000);
+}
+
+function showError(message) {
+    const successDiv = document.getElementById('success-message');
+    const errorDiv = document.getElementById('error-message');
+    
+    successDiv.classList.add('d-none');
+    errorDiv.innerHTML = `<i data-feather="alert-circle"></i> ${message}`;
+    errorDiv.classList.remove('d-none');
+    feather.replace();
+}
+
+function showLoading(loading) {
+    const submitBtn = document.querySelector('button[type="submit"]');
+    if (loading) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving...';
+    } else {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i data-feather="save"></i> Save Settings';
+        feather.replace();
+    }
+}
+
+async function verifyEmail() {
+    const senderEmail = document.getElementById('sender-email').value.trim();
+    
+    if (!senderEmail) {
+        showError('Please enter a sender email address first');
+        return;
+    }
+    
+    const verifyBtn = document.getElementById('verify-email-btn');
+    const originalContent = verifyBtn.innerHTML;
+    
+    try {
+        verifyBtn.disabled = true;
+        verifyBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+        
+        const response = await fetch('/api/settings/verify-email', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.success) {
+            showSuccess(result.message);
+            updateVerificationStatus(true);
+            loadConfigStatus(); // Refresh status display
+        } else {
+            showError(result.error || 'Email verification failed');
+        }
+    } catch (error) {
+        showError('Network error during verification');
+    } finally {
+        verifyBtn.disabled = false;
+        verifyBtn.innerHTML = originalContent;
+        feather.replace();
+    }
+}
+
+function updateVerificationStatus(verified) {
+    const statusDiv = document.getElementById('email-verification-status');
+    
+    if (verified) {
+        statusDiv.innerHTML = `
+            <div class="alert alert-success py-2">
+                <i data-feather="check-circle"></i>
+                Email address verified and ready for sending campaigns!
+            </div>
+        `;
+    } else {
+        statusDiv.innerHTML = `
+            <div class="alert alert-warning py-2">
+                <i data-feather="alert-triangle"></i>
+                Email address not verified. Click "Verify" to test your configuration.
+            </div>
+        `;
+    }
+    feather.replace();
+}
+</script>
+{% endblock %}

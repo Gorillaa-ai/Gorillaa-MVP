@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+
+{% block title %}Templates - Email Marketing Platform{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Email Templates</h1>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createTemplateModal">
+        <i data-feather="plus"></i>
+        New Template
+    </button>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div id="templates-container">
+            <div class="text-center py-4">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Loading templates...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Template Modal -->
+<div class="modal fade" id="createTemplateModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create New Template</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="template-error" class="alert alert-danger d-none"></div>
+                <form id="template-form">
+                    <div class="mb-3">
+                        <label for="template-name" class="form-label">Template Name</label>
+                        <input type="text" class="form-control" id="template-name" name="name" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="template-subject" class="form-label">Email Subject</label>
+                        <input type="text" class="form-control" id="template-subject" name="subject" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="template-content" class="form-label">HTML Content</label>
+                        <textarea class="form-control" id="template-content" name="html_content" rows="10" required
+                                  placeholder="Enter your HTML email content here..."></textarea>
+                        <div class="form-text">
+                            You can use {{first_name}}, {{last_name}}, and {{email}} for personalization.
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <button type="button" class="btn btn-outline-secondary" onclick="insertSampleTemplate()">
+                            <i data-feather="file-text"></i>
+                            Insert Sample
+                        </button>
+                        <div>
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">
+                                <i data-feather="save"></i>
+                                Create Template
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Template Preview Modal -->
+<div class="modal fade" id="previewTemplateModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i data-feather="eye"></i>
+                    Preview: <span id="templateNameDisplay"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="templatePreviewContainer">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2">Loading template preview...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadTemplates();
+    
+    document.getElementById('template-form').addEventListener('submit', createTemplate);
+});
+
+async function loadTemplates() {
+    try {
+        const response = await fetch('/api/templates');
+        const templates = await response.json();
+        
+        const container = document.getElementById('templates-container');
+        
+        if (templates.length === 0) {
+            container.innerHTML = `
+                <div class="text-center py-5">
+                    <i data-feather="file-text" style="width: 48px; height: 48px;" class="text-muted mb-3"></i>
+                    <h5 class="text-muted">No templates yet</h5>
+                    <p class="text-muted">Create your first email template to get started!</p>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createTemplateModal">
+                        <i data-feather="plus"></i>
+                        Create Template
+                    </button>
+                </div>
+            `;
+        } else {
+            container.innerHTML = templates.map(template => `
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col-md-8">
+                                <h5 class="card-title">${template.name}</h5>
+                                <p class="card-text text-muted">${template.subject}</p>
+                                <small class="text-muted">
+                                    Created: ${new Date(template.created_at).toLocaleDateString()}
+                                </small>
+                            </div>
+                            <div class="col-md-4 text-md-end">
+                                <div class="d-flex flex-column align-items-end gap-2">
+                                    <small class="text-muted">
+                                        ID: ${template.id.slice(0, 8)}...
+                                    </small>
+                                    <button class="btn btn-outline-secondary btn-sm" onclick="previewTemplate('${template.id}', '${template.name}')">
+                                        <i data-feather="eye"></i>
+                                        Preview Template
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        feather.replace();
+    } catch (error) {
+        console.error('Error loading templates:', error);
+        document.getElementById('templates-container').innerHTML = `
+            <div class="alert alert-danger">
+                <i data-feather="alert-circle"></i>
+                Error loading templates. Please refresh the page.
+            </div>
+        `;
+        feather.replace();
+    }
+}
+
+async function createTemplate(event) {
+    event.preventDefault();
+    
+    const formData = new FormData(event.target);
+    const templateData = Object.fromEntries(formData.entries());
+    
+    try {
+        const response = await fetch('/api/templates', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(templateData)
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok && result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('createTemplateModal')).hide();
+            event.target.reset();
+            loadTemplates();
+        } else {
+            const errorDiv = document.getElementById('template-error');
+            errorDiv.textContent = result.error || 'Failed to create template';
+            errorDiv.classList.remove('d-none');
+        }
+    } catch (error) {
+        const errorDiv = document.getElementById('template-error');
+        errorDiv.textContent = 'Network error. Please try again.';
+        errorDiv.classList.remove('d-none');
+    }
+}
+
+function insertSampleTemplate() {
+    const sampleHTML = `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Template</title>
+</head>
+<body style="font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f4f4;">
+    <div style="max-width: 600px; margin: 0 auto; background-color: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+        <!-- Header -->
+        <div style="background-color: #007bff; color: white; padding: 30px 40px; text-align: center;">
+            <h1 style="margin: 0; font-size: 28px;">Your Company</h1>
+            <p style="margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;">Newsletter</p>
+        </div>
+        
+        <!-- Content -->
+        <div style="padding: 40px;">
+            <h2 style="color: #333; margin-top: 0;">Hello {{first_name}}!</h2>
+            
+            <p style="color: #555; line-height: 1.6; font-size: 16px;">
+                We're excited to share our latest updates with you. Here's what's new this month:
+            </p>
+            
+            <ul style="color: #555; line-height: 1.6; font-size: 16px;">
+                <li>New product launches</li>
+                <li>Upcoming events and webinars</li>
+                <li>Customer success stories</li>
+            </ul>
+            
+            <div style="text-align: center; margin: 30px 0;">
+                <a href="#" style="display: inline-block; background-color: #007bff; color: white; text-decoration: none; padding: 12px 30px; border-radius: 5px; font-weight: bold;">
+                    Learn More
+                </a>
+            </div>
+            
+            <p style="color: #555; line-height: 1.6; font-size: 16px;">
+                Thank you for being a valued customer!
+            </p>
+        </div>
+        
+        <!-- Footer -->
+        <div style="background-color: #f8f9fa; padding: 20px 40px; text-align: center; border-top: 1px solid #e9ecef;">
+            <p style="color: #777; font-size: 14px; margin: 0;">
+                © 2025 Your Company Name. All rights reserved.<br>
+                <a href="#" style="color: #007bff;">Unsubscribe</a> | 
+                <a href="#" style="color: #007bff;">Update Preferences</a>
+            </p>
+        </div>
+    </div>
+</body>
+</html>`;
+
+    document.getElementById('template-content').value = sampleHTML;
+}
+
+async function previewTemplate(templateId, templateName) {
+    // Set modal title
+    document.getElementById('templateNameDisplay').textContent = templateName;
+    
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('previewTemplateModal'));
+    modal.show();
+    
+    // Load template details
+    try {
+        const response = await fetch(`/api/templates/${templateId}`);
+        const template = await response.json();
+        
+        const container = document.getElementById('templatePreviewContainer');
+        
+        if (response.ok) {
+            container.innerHTML = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Template Details</h6>
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <p><strong>Name:</strong> ${template.name}</p>
+                                <p><strong>Subject:</strong> ${template.subject}</p>
+                                <p><strong>Created:</strong> ${new Date(template.created_at).toLocaleDateString()}</p>
+                            </div>
+                        </div>
+                        
+                        <h6 class="mt-4">HTML Source</h6>
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <pre class="mb-0" style="max-height: 300px; overflow-y: auto; font-size: 12px;">${template.html_content}</pre>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Email Preview</h6>
+                        <div class="border rounded p-3" style="background: white; min-height: 400px;">
+                            <div class="mb-2 p-2 bg-light border-bottom">
+                                <strong>Subject:</strong> ${template.subject}
+                            </div>
+                            <div class="email-content">
+                                ${template.html_content}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else {
+            container.innerHTML = `
+                <div class="alert alert-danger">
+                    <i data-feather="alert-circle"></i>
+                    Error loading template: ${template.error || 'Unknown error'}
+                </div>
+            `;
+        }
+        
+        feather.replace();
+    } catch (error) {
+        console.error('Error loading template:', error);
+        document.getElementById('templatePreviewContainer').innerHTML = `
+            <div class="alert alert-danger">
+                <i data-feather="alert-circle"></i>
+                Error loading template preview. Please try again.
+            </div>
+        `;
+        feather.replace();
+    }
+}
+</script>
+{% endblock %}
